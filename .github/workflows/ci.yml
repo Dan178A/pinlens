@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Servidor Go
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: pinlens
+          POSTGRES_PASSWORD: pinlens_ci_password
+          POSTGRES_DB: pinlens
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pinlens -d pinlens"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    env:
+      DATABASE_URL: postgres://pinlens:pinlens_ci_password@localhost:5432/pinlens?sslmode=disable
+      TEST_DATABASE_ADMIN_URL: postgres://pinlens:pinlens_ci_password@localhost:5432/pinlens?sslmode=disable
+      TEST_DATABASE_APP_URL: postgres://pinlens:pinlens_ci_password@localhost:5432/pinlens?sslmode=disable
+      MIGRATE_ON_START: "false"
+
+    defaults:
+      run:
+        working-directory: server
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: Comprobar formato (gofmt)
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "Estos archivos no están formateados con gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: Compilar
+        run: go build ./...
+
+      - name: Aplicar migraciones
+        run: go run ./cmd/migrate -url "$DATABASE_URL"
+
+      - name: Tests (incluye integración con PostgreSQL)
+        run: go test ./... -count=1 -race
+
+  web:
+    name: Web Next.js
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Tests unitarios
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8186
