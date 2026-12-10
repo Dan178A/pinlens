@@ -242,7 +242,7 @@ func (p *Processor) process(job Job) {
 		return
 	}
 
-	res, err := imaging.ProcessFile(captureAbs, p.thumbMax, p.maxMP)
+	res, err := safeProcess(captureAbs, p.thumbMax, p.maxMP)
 	if err != nil {
 		_ = os.Remove(captureAbs)
 		p.fail(job, id, err)
@@ -326,4 +326,17 @@ func validImageExt(ext string) bool {
 		return true
 	}
 	return false
+}
+
+// safeProcess aísla el procesamiento de imágenes: un pánico en un decodificador o
+// codificador de terceros se convierte en un error del trabajo, nunca en la caída del
+// servidor. Los archivos parciales los limpia process al recibir el error.
+func safeProcess(path string, thumbMax, maxMP int) (result *imaging.Result, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			result = nil
+			err = fmt.Errorf("pánico procesando la imagen: %v", r)
+		}
+	}()
+	return imaging.ProcessFile(path, thumbMax, maxMP)
 }

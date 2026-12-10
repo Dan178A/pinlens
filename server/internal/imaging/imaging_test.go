@@ -153,6 +153,25 @@ func TestProcessDoesNotUpscale(t *testing.T) {
 	}
 }
 
+// TestProcessTinyImage cubre el caso límite de 1x1: el codificador WebP debe
+// producir una miniatura válida sin entrar en pánico.
+func TestProcessTinyImage(t *testing.T) {
+	src := pngBytes(t, gradient(1, 1))
+	res, err := Process(bytes.NewReader(src), 320, 60)
+	if err != nil {
+		t.Fatalf("Process de 1x1: %v", err)
+	}
+	if res.Thumb.Width != 1 || res.Thumb.Height != 1 {
+		t.Fatalf("miniatura 1x1 inesperada: %dx%d", res.Thumb.Width, res.Thumb.Height)
+	}
+	if _, err := jpeg.Decode(bytes.NewReader(res.Thumb.JPEG)); err != nil {
+		t.Fatalf("JPEG 1x1 no decodifica: %v", err)
+	}
+	if _, err := decodeWebP(res.Thumb.WebP); err != nil {
+		t.Fatalf("WebP 1x1 no decodifica: %v", err)
+	}
+}
+
 func TestProcessAppliesEXIFOrientation(t *testing.T) {
 	// Orientación 6 = girar 90° en sentido horario: 800x600 pasa a 600x800.
 	data := jpegWithEXIF(t, gradient(800, 600), 6, "")
