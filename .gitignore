@@ -5,9 +5,14 @@ docs/ARCHITECTURE.md
 # Entorno y dependencias
 .env
 .env.*
+!.env.example
 node_modules/
 .next/
 dist/
 *.exe
 *.log
 .DS_Store
+
+# Datos de tiempo de ejecución (subidas, miniaturas, planos) y artefactos de pruebas
+data/
+coverage/

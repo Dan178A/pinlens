@@ -1,11 +1,27 @@
+# PostgreSQL 17 de desarrollo para PinLens.
+#
+# Los valores salen del archivo .env de este directorio (git-ignored); copia .env.example a .env
+# y ajusta las contraseñas antes de levantar el servicio. Si falta POSTGRES_PASSWORD, compose
+# aborta en lugar de arrancar con una contraseña por defecto.
+#
+# El puerto publicado en el host es configurable (por defecto 5434) porque 5432 suele estar ocupado.
+# Los scripts de migrations/ solo se ejecutan cuando el volumen está vacío: tras modificarlos,
+# recrea con `docker compose down -v && docker compose up -d` o aplica el SQL con
+# `docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f - < migrations/001_spatial.sql`.
 services:
   postgres:
     image: postgres:17-alpine
+    container_name: pinlens-postgres
     environment:
-      POSTGRES_USER: pinlens
-      POSTGRES_PASSWORD: dev_only_change_me
-      POSTGRES_DB: pinlens
+      POSTGRES_USER: ${POSTGRES_USER:-pinlens}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en el archivo .env}
+      POSTGRES_DB: ${POSTGRES_DB:-pinlens}
     ports:
-      - "5434:5432"
+      - "${POSTGRES_PORT:-5434}:5432"
     volumes:
       - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pinlens} -d ${POSTGRES_DB:-pinlens}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
