@@ -16,3 +16,6 @@ dist/
 # Datos de tiempo de ejecución (subidas, miniaturas, planos) y artefactos de pruebas
 data/
 coverage/
+
+# Artefactos de TypeScript
+*.tsbuildinfo
