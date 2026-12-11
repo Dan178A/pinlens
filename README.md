@@ -26,7 +26,7 @@ En peritajes de seguros (diagramas de vehículos), avances de obra (planos arqui
 - **Coordenadas independientes de la resolución:** cada pin guarda `norm_x` y `norm_y` como fracción del ancho y alto del plano. La API rechaza con `400` cualquier valor fuera de `0.0..1.0`; nunca recorta en silencio. La base de datos impone el mismo rango con `CHECK`.
 - **Ingesta no bloqueante:** las subidas multipart responden `202 Accepted` y se procesan en un *worker pool* configurable. Cada worker lee EXIF (fecha, GPS, orientación), aplica la orientación y genera miniaturas JPEG y WebP en Go puro, sin CGO.
 - **Vigilancia de carpeta:** `fsnotify` con barrido inicial, subdirectorios, y espera de escrituras estables para no ingerir archivos a medio escribir.
-- **Historial inmutable:** cada foto de un pin crea una fila nueva con su `captured_at`. Un disparador de PostgreSQL prohíbe `UPDATE` sobre `photo_capture`; el historial solo crece.
+- **Historial inmutable:** cada foto de un pin crea una fila nueva con su `captured_at`. Un disparador de PostgreSQL prohíbe `UPDATE` sobre `photo_capture`, de modo que las capturas solo se añaden; desaparecen únicamente al borrar su pin o su plano (borrado en cascada).
 - **Eventos en vivo:** hub WebSocket con registro/desregistro limpio. Eventos `photo_ready`, `photo_failed`, `pin_created`, `pin_updated`, `pin_deleted` y `blueprint_updated`.
 - **Canvas 2D interactivo:** plano SVG con retícula, zoom con rueda anclado al cursor, pan por arrastre y pines clicables. Conversión pantalla→normalizado correcta con cualquier zoom, pan o tamaño de ventana.
 - **Interpolación lineal:** elige dos pines, mueve `t` y el marcador recorre la recta que los une; permite crear un pin en el punto interpolado.
